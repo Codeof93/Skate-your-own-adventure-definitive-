@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skate Your Own Adventure: Definitive Edition</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#111;overflow:hidden;font-family:'VT323',monospace;}
+
+#title-screen{position:fixed;inset:0;background:#0a0a0a;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:200;}
+.title-art{font-family:'Press Start 2P',monospace;font-size:clamp(.6rem,2vw,1.1rem);color:#f5c518;text-shadow:0 0 20px #f5c51855;text-align:center;line-height:1.8;margin-bottom:8px;}
+.title-sub{font-family:'VT323',monospace;font-size:clamp(1rem,3vw,1.8rem);color:#888;letter-spacing:.3em;margin-bottom:32px;text-align:center;}
+.title-de{font-family:'Press Start 2P',monospace;font-size:clamp(.4rem,1.2vw,.75rem);color:#c44;letter-spacing:.15em;margin-bottom:40px;text-align:center;}
+.press-start{font-family:'Press Start 2P',monospace;font-size:clamp(.5rem,1.5vw,.85rem);color:#f5c518;animation:blink 1s step-end infinite;text-align:center;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0;}}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;height:44px;background:#0a0a0aee;border-bottom:2px solid #333;display:none;align-items:center;justify-content:space-between;padding:0 12px;z-index:100;gap:8px;}
+.hud-block{font-family:'VT323',monospace;font-size:clamp(.9rem,2.5vw,1.3rem);color:#ccc;white-space:nowrap;}
+.hud-block span{color:#f5c518;}
+.hud-loc{font-family:'Press Start 2P',monospace;font-size:clamp(.3rem,1vw,.6rem);color:#88cc44;text-align:center;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.hud-time{color:#88aaff;}
+
+/* GAME AREA */
+#game-wrap{position:fixed;top:44px;left:0;right:0;bottom:0;overflow:hidden;display:none;}
+#world-canvas{position:absolute;top:0;left:0;image-rendering:pixelated;}
+
+/* DIALOG */
+#dialog{position:fixed;bottom:0;left:0;right:0;background:#0d0d0dee;border-top:3px solid #f5c518;padding:10px 14px;display:none;z-index:150;max-height:42vh;overflow-y:auto;}
+#dialog-portrait{width:44px;height:44px;border:2px solid #444;border-radius:4px;flex-shrink:0;background:#1a1a1a;}
+#dialog-name{font-family:'Press Start 2P',monospace;font-size:clamp(.35rem,.9vw,.6rem);color:#f5c518;margin-bottom:4px;}
+#dialog-text{font-family:'VT323',monospace;font-size:clamp(1rem,2.5vw,1.4rem);color:#ddd;line-height:1.4;}
+#dialog-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.dchoice{font-family:'VT323',monospace;font-size:clamp(.9rem,2.2vw,1.2rem);background:#1a1a1a;border:1px solid #555;color:#ccc;padding:4px 10px;cursor:pointer;transition:all .1s;}
+.dchoice:hover{border-color:#f5c518;color:#f5c518;}
+#dialog-inner{display:flex;gap:10px;align-items:flex-start;}
+
+/* SHOP */
+#shop-panel{position:fixed;top:44px;left:0;right:0;bottom:0;background:#0a0a0aee;z-index:140;display:none;overflow-y:auto;padding:14px;}
+.shop-title{font-family:'Press Start 2P',monospace;font-size:clamp(.5rem,1.4vw,.85rem);color:#f5c518;margin-bottom:12px;}
+.shop-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+.stab{font-family:'VT323',monospace;font-size:1.2rem;background:#1a1a1a;border:1px solid #444;color:#888;padding:4px 12px;cursor:pointer;}
+.stab.active{border-color:#f5c518;color:#f5c518;}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;}
+.shop-item{background:#141414;border:1px solid #333;padding:10px;cursor:pointer;}
+.shop-item:hover{border-color:#f5c518;}
+.si-name{font-family:'Press Start 2P',monospace;font-size:.5rem;color:#f5c518;margin-bottom:4px;}
+.si-desc{font-family:'VT323',monospace;font-size:1rem;color:#888;margin-bottom:6px;line-height:1.3;}
+.si-price{font-family:'VT323',monospace;font-size:1.1rem;color:#44cc44;}
+.si-stat{font-family:'VT323',monospace;font-size:.9rem;color:#4488ff;}
+.shop-close{font-family:'Press Start 2P',monospace;font-size:.55rem;background:#c44;color:#fff;border:none;padding:8px 14px;cursor:pointer;margin-bottom:12px;}
+.gear-status{font-family:'VT323',monospace;font-size:1.1rem;margin-bottom:10px;line-height:1.6;}
+.gear-ok{color:#44cc44;}
+.gear-worn{color:#f5c518;}
+.gear-broken{color:#cc3333;}
+
+/* TOAST */
+#toast{position:fixed;top:54px;left:50%;transform:translateX(-50%);background:#f5c518;color:#000;font-family:'Press Start 2P',monospace;font-size:.55rem;padding:6px 14px;z-index:160;display:none;white-space:nowrap;max-width:90vw;text-align:center;}
+
+/* TRICK FLASH */
+#trick-flash{position:fixed;bottom:50px;left:50%;transform:translateX(-50%);font-family:'Press Start 2P',monospace;font-size:clamp(.4rem,1.2vw,.75rem);color:#f5c518;text-shadow:0 0 12px #f5c518;z-index:155;display:none;text-align:center;pointer-events:none;}
+
+/* CREW LIST */
+#crew-panel{position:fixed;right:0;top:44px;width:clamp(130px,20vw,180px);background:#0a0a0acc;border-left:2px solid #333;padding:8px;display:none;z-index:99;}
+.crew-title{font-family:'Press Start 2P',monospace;font-size:.45rem;color:#888;margin-bottom:6px;}
+.crew-member{font-family:'VT323',monospace;font-size:1.1rem;color:#88cc44;margin-bottom:2px;}
+
+/* CONTROLS HINT */
+#controls{position:fixed;bottom:4px;left:50%;transform:translateX(-50%);font-family:'VT323',monospace;font-size:clamp(.8rem,2vw,1.1rem);color:#444;text-align:center;z-index:99;pointer-events:none;}
+
+/* VIRTUAL CONTROLS (mobile) */
+#vcontrols{position:fixed;bottom:0;left:0;right:0;height:130px;display:none;z-index:98;pointer-events:none;}
+#dpad{position:absolute;left:14px;bottom:14px;width:110px;height:110px;pointer-events:all;}
+.dpad-btn{position:absolute;background:#ffffff18;border:1px solid #ffffff22;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:#ffffff66;user-select:none;-webkit-user-select:none;touch-action:none;transition:background .08s;}
+.dpad-btn:active, .dpad-btn.pressed{background:#f5c51844;border-color:#f5c51888;color:#f5c518;}
+#dpad-up{width:34px;height:34px;top:0;left:38px;}
+#dpad-down{width:34px;height:34px;bottom:0;left:38px;}
+#dpad-left{width:34px;height:34px;top:38px;left:0;}
+#dpad-right{width:34px;height:34px;top:38px;right:0;}
+#dpad-center{width:34px;height:34px;top:38px;left:38px;border-radius:50%;background:#ffffff0a;}
+#action-btns{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:all;}
+.action-btn{background:#ffffff18;border:1px solid #ffffff22;border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-family:'VT323',monospace;font-size:1rem;color:#ffffff88;user-select:none;-webkit-user-select:none;touch-action:none;transition:background .08s;}
+.action-btn:active,.action-btn.pressed{background:#f5c51844;border-color:#f5c51888;color:#f5c518;}
+#btn-row{display:flex;gap:8px;}
+#btn-trick{background:#f5c51822;border-color:#f5c51866;color:#f5c518;font-size:1.1rem;}
+#btn-interact{background:#44cc4422;border-color:#44cc4466;color:#44cc44;}
+#btn-board{background:#4488ff22;border-color:#4488ff66;color:#88aaff;font-size:.75rem;}
+#btn-crew{background:#cc448822;border-color:#cc448866;color:#cc4488;font-size:.75rem;}
+@media (pointer:coarse){
+  #controls{display:none;}
+  #vcontrols{display:block;}
+  #trick-flash{bottom:150px;}
+  .dchoice{padding:8px 14px;font-size:1.3rem;}
+  .shop-item{padding:12px;}
+  .si-name{font-size:.6rem;}
+}
+</style>
+</head>
+<body>
+
+<div id="title-screen">
+  <div style="font-family:'Press Start 2P',monospace;font-size:clamp(1.8rem,8vw,4.5rem);color:#f5c518;text-shadow:4px 4px 0 #a07000,8px 8px 0 #5a3a00;letter-spacing:.08em;text-align:center;margin-bottom:6px;line-height:1.2;">SKATE</div>
+  <div class="title-sub">YOUR OWN ADVENTURE</div>
+  <div class="title-de">✦ DEFINITIVE EDITION ✦</div>
+  <div class="title-sub" style="font-size:clamp(.8rem,2vw,1.2rem);color:#555;margin-bottom:20px;">WEBSTER, NY  •  1996</div>
+  <div class="press-start">— PRESS ANY KEY —</div>
+</div>
+
+<div id="hud">
+  <div class="hud-block">💰 $<span id="hud-cash">0</span></div>
+  <div class="hud-block">⭐ <span id="hud-rep">0</span></div>
+  <div class="hud-loc" id="hud-loc">The Streets</div>
+  <div class="hud-block hud-time">🕐 <span id="hud-time">3:00 PM</span></div>
+  <div class="hud-block">🛹 <span id="hud-gear" style="color:#44cc44">OK</span></div>
+</div>
+
+<div id="game-wrap">
+  <canvas id="world-canvas"></canvas>
+</div>
+
+<div id="dialog">
+  <div id="dialog-inner">
+    <canvas id="dialog-portrait" width="44" height="44"></canvas>
+    <div style="flex:1;min-width:0;">
+      <div id="dialog-name">???</div>
+      <div id="dialog-text">...</div>
+      <div id="dialog-choices"></div>
+    </div>
+  </div>
+</div>
+
+<div id="shop-panel">
+  <button class="shop-close" onclick="closeShop()">✕ CLOSE</button>
+  <div class="shop-title" id="shop-title">SHOP</div>
+  <div class="gear-status" id="gear-status"></div>
+  <div class="shop-tabs" id="shop-tabs"></div>
+  <div class="shop-grid" id="shop-grid"></div>
+</div>
+
+<div id="crew-panel">
+  <div class="crew-title">YOUR CREW</div>
+  <div id="crew-list"></div>
+</div>
+
+<div id="toast"></div>
+<div id="trick-flash"></div>
+<div id="controls">ARROWS/WASD — SKATE &nbsp;|&nbsp; SPACE — TRICK &nbsp;|&nbsp; E — INTERACT &nbsp;|&nbsp; TAB — CREW &nbsp;|&nbsp; B — BOARD</div>
+
+<div id="vcontrols">
+  <div id="dpad">
+    <div class="dpad-btn" id="dpad-up">▲</div>
+    <div class="dpad-btn" id="dpad-down">▼</div>
+    <div class="dpad-btn" id="dpad-left">◀</div>
+    <div class="dpad-btn" id="dpad-right">▶</div>
+    <div id="dpad-center"></div>
+  </div>
+  <div id="action-btns">
+    <div id="btn-row-top" style="display:flex;gap:8px;">
+      <div class="action-btn" id="btn-crew">CREW</div>
+      <div class="action-btn" id="btn-board">SHOP</div>
+    </div>
+    <div id="btn-row-bot" style="display:flex;gap:8px;margin-top:8px;">
+      <div class="action-btn" id="btn-interact">E</div>
+      <div class="action-btn" id="btn-trick">🛹</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  WORLD MAP DEFINITION
+//  World is 4800×3200 px, viewport 800×520
+//  North=top, South=bottom
+//  104 runs across top ~y=320
+//  Bike path y~420
+//  Main St (Ridge Rd) y~1400
+//  Village area y~2400+
+// ═══════════════════════════════════════════
+
+const WORLD_W = 4800;
+const WORLD_H = 3200;
+let VIEW_W = 800;
+let VIEW_H = 520;
+
+// ── CAMERA ──
+let cam = { x:2200, y:1350 };
+
+// ── PLAYER ──
+const PLAYER = {
+  x:2240, y:1380,
+  vx:0, vy:0,
+  speed: 3.2,
+  dir: 0, // angle in radians
+  trick: 0, trickTimer:0, trickName:'',
+  grinding: false,
+};
+
+// ── GAME STATE ──
+const STATE = {
+  cash: 15,
+  rep: 0,
+  hour: 15, min: 0, // 3:00 PM
+  crew: [],
+  metNPCs: {},
+  gearFlags: {},  // track what they've bartered/bought
+  gear: {
+    deck:    { name:'Beater Deck',     condition:100, maxCondition:100, speed:0,   trick:0,  grind:0  },
+    trucks:  { name:'Generic Trucks',  condition:100, maxCondition:100, speed:0,   trick:0,  grind:1  },
+    wheels:  { name:'Worn 52mm',       condition:60,  maxCondition:100, speed:-1,  trick:0,  grind:0  },
+    bearings:{ name:'Rusty ABEC-3',    condition:50,  maxCondition:100, speed:-1,  trick:0,  grind:0  },
+  },
+  inventory: [],
+  justEntered: null,
+  crewPanelOpen: false,
+  shopOpen: false,
+  dialogOpen: false,
+  copCooldown: 0,
+  trickCooldown: 0,
+  monthIsJuly: false,
+  secretsFound: [],
+  skateLog: [],
+};
+
+// ── TIME SYSTEM ──
+function timeStr(){
+  const h = STATE.hour % 12 || 12;
+  const ampm = STATE.hour < 12 ? 'AM' : 'PM';
+  return `${h}:${String(STATE.min).padStart(2,'0')} ${ampm}`;
+}
+function isAfter4PM(){ return STATE.hour >= 16; }
+function advanceTime(mins){
+  STATE.min += mins;
+  while(STATE.min >= 60){ STATE.min -= 60; STATE.hour++; }
+  if(STATE.hour >= 22){ STATE.hour = 9; STATE.min = 0; } // next day
+  document.getElementById('hud-time').textContent = timeStr();
+}
+
+// ── GEAR SYSTEM ──
+function gearScore(stat){
+  const g = STATE.gear;
+  return (g.deck[stat]||0)+(g.trucks[stat]||0)+(g.wheels[stat]||0)+(g.bearings[stat]||0);
+}
+function overallGearCondition(){
+  const g = STATE.gear;
+  return (g.deck.condition + g.trucks.condition + g.wheels.condition + g.bearings.condition)/4;
+}
+function gearStatusStr(){
+  const g = STATE.gear;
+  const parts = ['deck','trucks','wheels','bearings'];
+  return parts.map(p=>{
+    const c = g[p].condition;
+    const cls = c>60?'gear-ok':c>25?'gear-worn':'gear-broken';
+    return `<span class="${cls}">${p.toUpperCase()}: ${g[p].name} [${Math.round(c)}%]</span>`;
+  }).join('<br>');
+}
+function wearGear(activity){
+  const g = STATE.gear;
+  if(activity==='trick'){
+    g.deck.condition = Math.max(0, g.deck.condition - (2+Math.random()*3));
+    g.trucks.condition = Math.max(0, g.trucks.condition - (1+Math.random()*2));
+  }
+  if(activity==='grind'){
+    g.trucks.condition = Math.max(0, g.trucks.condition - (3+Math.random()*4));
+    g.wheels.condition = Math.max(0, g.wheels.condition - (2+Math.random()*3));
+  }
+  if(activity==='skate'){
+    g.bearings.condition = Math.max(0, g.bearings.condition - 0.3);
+    g.wheels.condition = Math.max(0, g.wheels.condition - 0.1);
+  }
+  checkGearBreaks();
+  updateGearHUD();
+}
+function checkGearBreaks(){
+  const g = STATE.gear;
+  if(g.trucks.condition<=0 && !STATE.gearFlags.truckBroken){
+    STATE.gearFlags.truckBroken = true;
+    showToast('KINGPIN SNAPPED! Trucks done.');
+    STATE.rep = Math.max(0,STATE.rep-5);
+  }
+  if(g.deck.condition<=0 && !STATE.gearFlags.deckSnapped){
+    STATE.gearFlags.deckSnapped = true;
+    showToast('DECK SNAPPED! Grab a new one.');
+  }
+  if((g.wheels.condition<=0||g.bearings.condition<=0) && !STATE.gearFlags.wheelsDone){
+    STATE.gearFlags.wheelsDone = true;
+    showToast('Wheels/bearings shot. Time to upgrade.');
+  }
+}
+function updateGearHUD(){
+  const c = overallGearCondition();
+  const el = document.getElementById('hud-gear');
+  el.textContent = c>60?'OK':c>25?'WORN':'BROKEN';
+  el.style.color = c>60?'#44cc44':c>25?'#f5c518':'#cc3333';
+}
+
+// ═══════════════════════════════════════════
+//  MAP DATA
+// ═══════════════════════════════════════════
+
+// Roads: {x1,y1,x2,y2, width, color, name}
+const ROADS = [
+  // ROUTE 104 (east-west, northern edge)
+  {x1:0,y1:320,x2:4800,y2:320, w:56, col:'#2a2a2a', name:'Rt 104', lane:true},
+  // Phillips Road (north-south, west side)
+  {x1:480,y1:0,x2:480,y2:1600, w:32, col:'#2a2a2a', name:'Phillips Rd'},
+  // Route 250 (north-south, central-east)
+  {x1:2400,y1:0,x2:2400,y2:3200, w:44, col:'#2a2a2a', name:'Rt 250', lane:true},
+  // Main Street / Ridge Road (east-west, mid)
+  {x1:0,y1:1400,x2:4800,y2:1400, w:44, col:'#2a2a2a', name:'Main St', lane:true},
+  // Commercial Street (village, east-west)
+  {x1:1600,y1:2440,x2:3200,y2:2440, w:36, col:'#2a2a2a', name:'Commercial St'},
+  // North Ponds access
+  {x1:1800,y1:2440,x2:1800,y2:2800, w:28, col:'#333', name:'Park Rd'},
+  // Ridgecrest area connector
+  {x1:1100,y1:1400,x2:1100,y2:1800, w:28, col:'#333', name:'Ridgecrest Rd'},
+  // Bike path (parallel to 104, slightly south) — from phillips to ~250+200
+  {x1:480,y1:420,x2:2620,y2:420, w:14, col:'#3a3a5a', name:'Bike Path'},
+];
+
+// Buildings: {x,y,w,h, col, label, type, id}
+const BUILDINGS = [
+  // ── 104 CORRIDOR ──
+  { id:'old_church_mall', x:1600,y:80, w:520,h:200, col:'#2a3a2a', label:'Old Church Mall', type:'mall' },
+  { id:'nursing_home',    x:1640,y:400,w:280,h:140, col:'#3a3a2a', label:'Nursing Home',    type:'building' },
+  { id:'daves_apt',       x:1980,y:360,w:180,h:160, col:'#2a2a3a', label:"Dave's Apt",      type:'apt', special:true },
+  { id:'bank_ocm',        x:2460,y:110,w:180,h:130, col:'#2a2a3a', label:'Federal Credit Union', type:'skate_spot' },
+  { id:'dentist_250',     x:2460,y:620,w:160,h:110, col:'#3a2a3a', label:'Dentist Office',  type:'skate_spot' },
+  { id:'dentist_apts',    x:2240,y:620,w:160,h:110, col:'#2a2a2a', label:'Apartments',      type:'building' },
+  { id:'spry_school',     x:2360,y:1700,w:320,h:220, col:'#2a3a2a', label:'Spry Middle School', type:'school' },
+  // ── MAIN ST WEST (Ridgecrest side) ──
+  { id:'ridgecrest',      x:780, y:1330,w:220,h:130, col:'#2a2a3a', label:'Ridgecrest Apts', type:'building' },
+  { id:'burger_joint',    x:1060,y:1320,w:180,h:100, col:'#3a2a1a', label:'Burger Joint',    type:'food' },
+  { id:'spokes_wheels',   x:1280,y:1320,w:160,h:100, col:'#1a2a3a', label:'Spokes & Wheels', type:'skate_shop' },
+  { id:'cvs',             x:660, y:1320,w:180,h:100, col:'#2a1a2a', label:'CVS',             type:'skate_spot' },
+  { id:'credit_union',    x:460, y:1320,w:160,h:100, col:'#1a2a2a', label:'Credit Union',    type:'skate_spot' },
+  // ── MAIN ST EAST (skate shop side) ──
+  { id:'skate_shop',      x:2460,y:1330,w:180,h:100, col:'#1a1a2a', label:'Skate Shop ★',   type:'skate_shop', special:true },
+  { id:'marks_pizza',     x:2680,y:1320,w:160,h:100, col:'#2a1a1a', label:"Mark's Pizza",   type:'food' },
+  // ── VILLAGE ──
+  { id:'village_church1', x:1880,y:2360,w:100,h:140, col:'#3a3a2a', label:'Church (village)',type:'church' },
+  { id:'village_church2', x:2080,y:2360,w:100,h:140, col:'#3a3a2a', label:'Church 2',       type:'church' },
+  { id:'zazs_bar',        x:2280,y:2380,w:160,h:100, col:'#2a1a1a', label:"Zaz's Bar",      type:'skate_spot' },
+  { id:'church_main1',    x:1400,y:2380,w:120,h:140, col:'#3a3a2a', label:'Church (Commercial)', type:'church' },
+  { id:'church_main2',    x:1600,y:2380,w:120,h:140, col:'#3a3a2a', label:'Church 2 (Commercial)', type:'church' },
+  { id:'np_park',         x:1720,y:2600,w:300,h:280, col:'#1a3a1a', label:'North Ponds Park', type:'park' },
+  // ── PAYPHONES (scattered) ──
+  { id:'phone_104',       x:2380,y:295,  w:18,h:18, col:'#223322', label:'Payphone',         type:'payphone' },
+  { id:'phone_main',      x:1500,y:1375, w:18,h:18, col:'#223322', label:'Payphone',         type:'payphone' },
+  { id:'phone_village',   x:2100,y:2415, w:18,h:18, col:'#223322', label:'Payphone',         type:'payphone' },
+];
+
+// Mall interior shops (discovered when entering old_church_mall)
+const MALL_SHOPS = [
+  { id:'marias',       label:"Maria's",         type:'food',   secret:false },
+  { id:'video_store',  label:'Video Palace',    type:'secret', secret:true  },
+  { id:'heavy_metal',  label:'Heavy Metal Zone',type:'secret', secret:true  },
+  { id:'comic_shop',   label:'Comic Cache',     type:'secret', secret:true  },
+  { id:'boring1',      label:'Card Shop',       type:'boring', secret:false },
+  { id:'boring2',      label:'Shoe World',      type:'boring', secret:false },
+];
+
+// Skate spots
+const SKATE_SPOTS = [
+  { id:'spot_bank',      x:2460, y:250,  w:180,h:60,  label:'7-Step (Credit Union)',   type:'stairs', grindable:true,  wax:false, okTime:'after4' },
+  { id:'spot_cvs',       x:660,  y:1420, w:180,h:50,  label:'Rough 6-Step + Rail (CVS)',type:'stairs', grindable:true,  wax:false, okTime:'sometimes' },
+  { id:'spot_dentist',   x:2460, y:730,  w:160,h:60,  label:'Inclined Lot (Dentist)',  type:'incline',grindable:false, wax:false, okTime:'after4' },
+  { id:'spot_church_blk',x:1520, y:2520, w:120,h:30,  label:'Parking Block (Church)',  type:'block',  grindable:true,  wax:true,  okTime:'anytime' },
+  { id:'spot_zazs',      x:2280, y:2480, w:160,h:40,  label:"Concrete Incline (Zaz's)",type:'incline',grindable:false, wax:false, okTime:'anytime' },
+  { id:'spot_daves1',    x:1980, y:520,  w:180,h:50,  label:'Ledge (Dave\'s Complex)', type:'ledge',  grindable:true,  wax:true,  okTime:'anytime' },
+  { id:'spot_daves2',    x:2100, y:490,  w:140,h:40,  label:'Curb Cut (Dave\'s)',      type:'curb',   grindable:true,  wax:false, okTime:'anytime' },
+  { id:'spot_daves3',    x:1960, y:560,  w:100,h:30,  label:'Jersey Barrier (Dave\'s)',type:'barrier',grindable:true,  wax:false, okTime:'anytime' },
+  { id:'spot_church_gap',x:1860, y:2360, w:240,h:30,  label:'Church Gap',              type:'gap',    grindable:false, wax:false, okTime:'anytime' },
+  { id:'spot_school',    x:2360, y:1700, w:320,h:20,  label:'Spry - NEVER OK (cops!)', type:'school', grindable:false, wax:false, okTime:'never' },
+  { id:'spot_church3',   x:1380, y:2360, w:280,h:20,  label:'3-Step (Church Commercial)',type:'stairs',grindable:true, wax:false, okTime:'anytime' },
+  { id:'spot_bikepath',  x:480,  y:415,  w:2140,h:10, label:'Bike Path',              type:'path',   grindable:false, wax:false, okTime:'anytime' },
+];
+
+// NPCs
+const NPCS = [
+  {
+    id:'matt', x:2520,y:1360, name:'Matt',
+    color:'#4488cc', hatCol:'#cc4422',
+    lines:[
+      "Dude I was at the credit union steps yesterday. Security didn't even show.",
+      "You skated Dave's yet? There's a sick ledge behind his building.",
+    ],
+    joinable:true, joinCost:0,
+    joinLine:"Yeah I'm down. Let's hit it.",
+    tradeItem:{part:'wheels',name:'Used 54mm Wheels',condition:65,cost:5,line:"I got an old set of 54s. Five bucks, they're yours."},
+  },
+  {
+    id:'kyle', x:1340,y:1370, name:'Kyle',
+    color:'#44aa44', hatCol:'#225522',
+    lines:[
+      "The Spokes & Wheels dude hooked me up with a discount last week.",
+      "Yo I found a quarter near the payphone on 104. We're eating at Maria's.",
+    ],
+    joinable:true, joinCost:0,
+    joinLine:"Aight let's roll.",
+    tradeItem:null,
+  },
+  {
+    id:'older_kid', x:2700,y:1360, name:'Cody (17)',
+    color:'#cc8844', hatCol:'#884422',
+    lines:[
+      "Just got a new Powell. Selling my old Santa Cruz for ten bucks.",
+      "The CVS steps are kind of rough but there's a good rail on the right.",
+    ],
+    joinable:false,
+    tradeItem:{part:'deck',name:"Cody's Santa Cruz",condition:70,cost:10,line:"Ten bucks. Take it or leave it."},
+  },
+  {
+    id:'dave', x:2040,y:400, name:'Dave',
+    color:'#8844cc', hatCol:'#440088',
+    lines:[
+      "You can skate around my building anytime. Just don't wake up Mrs. Kowalski.",
+      "There's a jersey barrier out back and a sick ledge on the east side.",
+    ],
+    joinable:true, joinCost:0,
+    joinLine:"Dude yes. Free spot, come skate whenever.",
+    unlockSpot:'spot_daves1',
+  },
+  {
+    id:'marias_lady', x:1760,y:130, name:'Rosa (Maria\'s)',
+    color:'#cc4488', hatCol:'#882244',
+    lines:[
+      "What do you want? Slice is a dollar fifty. No skating in here.",
+      "You kids are always in here. You want a soda? Fifty cents.",
+    ],
+    joinable:false, tradeItem:null,
+    sellFood:true, foodCost:1.5, foodLine:"Dollar fifty. One slice, one soda.",
+  },
+  {
+    id:'video_guy', x:1860,y:130, name:'Steve (Video Palace)',
+    color:'#4444cc', hatCol:'#222288',
+    secret:true,
+    lines:[
+      "You found the store! We got everything. Mortal Kombat, Ninja Turtles... whatever.",
+      "Bring back a tape a day late and I'll look the other way. Just this once.",
+    ],
+    joinable:false, tradeItem:null,
+  },
+  {
+    id:'mark_mgr', x:2720,y:1360, name:'Mark\'s Mgr (30)',
+    color:'#888844', hatCol:'#555522',
+    lines:[
+      "I manage this place. Mark doesn't even come in anymore.",
+      "You want a slice? Kitchen closes at nine. Don't skate out front.",
+    ],
+    joinable:false, tradeItem:null,
+  },
+  {
+    id:'cop', x:-999,y:-999, name:'Officer Briggs',
+    color:'#2244aa', hatCol:'#001166',
+    isCop:true,
+    lines:["HEY! No skating here! Get out of here NOW!"],
+    joinable:false,
+  },
+];
+
+// ── COP PATROL ZONES ──
+const COP_ZONES = [
+  { id:'spry',    x:2360,y:1700,w:320,h:220, label:'Spry' },
+  { id:'cvs_lot', x:660, y:1280,w:200,h:180, label:'CVS lot', chance:0.35 },
+  { id:'credit_u',x:2460,y:60,  w:180,h:220, label:'Credit Union', chance:0.25 },
+];
+
+// ═══════════════════════════════════════════
+//  RENDERING
+// ═══════════════════════════════════════════
+const canvas = document.getElementById('world-canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas(){
+  VIEW_W = window.innerWidth;
+  VIEW_H = window.innerHeight - 44;
+  canvas.width = VIEW_W;
+  canvas.height = VIEW_H;
+}
+
+function worldToScreen(wx,wy){
+  return { x: wx - cam.x + VIEW_W/2, y: wy - cam.y + VIEW_H/2 };
+}
+
+function isVisible(wx,wy,ww,wh){
+  const sx = wx-cam.x+VIEW_W/2, sy = wy-cam.y+VIEW_H/2;
+  return sx+ww>-40 && sx<VIEW_W+40 && sy+wh>-40 && sy<VIEW_H+40;
+}
+
+function drawWorld(){
+  // Background (grass/ground)
+  ctx.fillStyle='#1a2a1a';
+  ctx.fillRect(0,0,VIEW_W,VIEW_H);
+
+  // Fine grass texture
+  ctx.fillStyle='#1e2e1e';
+  for(let gx=0;gx<VIEW_W;gx+=24){
+    for(let gy=0;gy<VIEW_H;gy+=24){
+      if((gx+gy)%48===0) ctx.fillRect(gx,gy,12,12);
+    }
+  }
+
+  drawRoads();
+  drawBikePath();
+  drawBuildings();
+  drawSkateSpots();
+  drawNPCs();
+  drawPlayer();
+  drawCopIfActive();
+  drawMinimap();
+  drawLocationLabel();
+}
+
+function drawRoads(){
+  for(const r of ROADS){
+    if(r.name==='Bike Path') continue;
+    const s1=worldToScreen(r.x1,r.y1), s2=worldToScreen(r.x2,r.y2);
+    // Road base
+    ctx.strokeStyle='#2a2a2a';
+    ctx.lineWidth=r.w;
+    ctx.lineCap='butt';
+    ctx.beginPath();ctx.moveTo(s1.x,s1.y);ctx.lineTo(s2.x,s2.y);ctx.stroke();
+    // Road surface
+    ctx.strokeStyle='#333333';
+    ctx.lineWidth=r.w-4;
+    ctx.beginPath();ctx.moveTo(s1.x,s1.y);ctx.lineTo(s2.x,s2.y);ctx.stroke();
+    // Center line dashes
+    if(r.lane){
+      ctx.strokeStyle='#554400';
+      ctx.lineWidth=2;
+      ctx.setLineDash([16,12]);
+      ctx.beginPath();ctx.moveTo(s1.x,s1.y);ctx.lineTo(s2.x,s2.y);ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // Road label (only near center of screen)
+    if(r.name && Math.abs((s1.x+s2.x)/2-VIEW_W/2)<300 && Math.abs((s1.y+s2.y)/2-VIEW_H/2)<200){
+      ctx.fillStyle='#443300';
+      ctx.font='9px VT323,monospace';
+      ctx.textAlign='center';
+      ctx.fillText(r.name,(s1.x+s2.x)/2,(s1.y+s2.y)/2);
+    }
+  }
+  ctx.lineWidth=1;
+}
+
+function drawBikePath(){
+  const bp = ROADS.find(r=>r.name==='Bike Path');
+  if(!bp) return;
+  const s1=worldToScreen(bp.x1,bp.y1), s2=worldToScreen(bp.x2,bp.y2);
+  ctx.strokeStyle='#2a2a4a';
+  ctx.lineWidth=bp.w;
+  ctx.beginPath();ctx.moveTo(s1.x,s1.y);ctx.lineTo(s2.x,s2.y);ctx.stroke();
+  ctx.strokeStyle='#3a3a5a';
+  ctx.lineWidth=bp.w-4;
+  ctx.beginPath();ctx.moveTo(s1.x,s1.y);ctx.lineTo(s2.x,s2.y);ctx.stroke();
+  // Dashed stripe
+  ctx.strokeStyle='#555588';
+  ctx.lineWidth=1.5;
+  ctx.setLineDash([10,8]);
+  ctx.beginPath();ctx.moveTo(s1.x,s1.y);ctx.lineTo(s2.x,s2.y);ctx.stroke();
+  ctx.setLineDash([]);
+  // Label
+  if(isVisible(bp.x1,bp.y1,bp.x2-bp.x1,20)){
+    const mid=worldToScreen((bp.x1+bp.x2)/2,bp.y1);
+    ctx.fillStyle='#4444aa';
+    ctx.font='8px VT323,monospace';
+    ctx.textAlign='center';
+    ctx.fillText('BIKE PATH',mid.x,mid.y-8);
+  }
+}
+
+function drawBuildings(){
+  for(const b of BUILDINGS){
+    if(!isVisible(b.x,b.y,b.w,b.h)) continue;
+    const s=worldToScreen(b.x,b.y);
+    // Shadow
+    ctx.fillStyle='#00000055';
+    ctx.fillRect(s.x+3,s.y+3,b.w,b.h);
+    // Body
+    ctx.fillStyle=b.col;
+    ctx.fillRect(s.x,s.y,b.w,b.h);
+    // Outline
+    const isSpecial = b.special || b.type==='skate_shop';
+    ctx.strokeStyle = isSpecial?'#f5c518':b.type==='skate_spot'?'#4488ff':'#444';
+    ctx.lineWidth = isSpecial?2:1;
+    ctx.strokeRect(s.x,s.y,b.w,b.h);
+    // Roof detail
+    ctx.fillStyle='#ffffff08';
+    ctx.fillRect(s.x,s.y,b.w,Math.min(b.h*.3,16));
+    // Label
+    const fontSize = b.w>80?10:8;
+    ctx.fillStyle = isSpecial?'#f5c518':b.type==='church'?'#ccbb88':b.type==='park'?'#44cc44':'#888';
+    ctx.font=`${fontSize}px VT323,monospace`;
+    ctx.textAlign='center';
+    const lines=b.label.split(' ');
+    lines.forEach((l,i)=>ctx.fillText(l,s.x+b.w/2,s.y+b.h/2-4+(i-lines.length/2+.5)*12));
+
+    // Payphone icon
+    if(b.type==='payphone'){
+      ctx.fillStyle='#44aa44';
+      ctx.font='10px serif';
+      ctx.textAlign='center';
+      ctx.fillText('☎',s.x+b.w/2,s.y+b.h/2+4);
+    }
+  }
+}
+
+function drawSkateSpots(){
+  for(const sp of SKATE_SPOTS){
+    if(!isVisible(sp.x,sp.y,sp.w,sp.h+20)) continue;
+    const s=worldToScreen(sp.x,sp.y);
+    // Only draw if near enough
+    const screenDist=Math.hypot(s.x+sp.w/2-VIEW_W/2,s.y+sp.h/2-VIEW_H/2);
+    if(screenDist>320) continue;
+
+    const isNever = sp.okTime==='never';
+    const isOk = sp.okTime==='anytime'||(sp.okTime==='after4'&&isAfter4PM())||(sp.okTime==='sometimes'&&Math.random()<0.5);
+
+    ctx.fillStyle = isNever?'#440000aa':isOk?'#004400aa':'#333300aa';
+    ctx.fillRect(s.x,s.y,sp.w,Math.max(sp.h,6));
+    ctx.strokeStyle = isNever?'#cc0000':isOk?'#44cc44':'#888800';
+    ctx.lineWidth=1.5;
+    ctx.strokeRect(s.x,s.y,sp.w,Math.max(sp.h,6));
+
+    // Spot label only when close
+    if(screenDist<180){
+      ctx.fillStyle='#aaffaa';
+      ctx.font='8px VT323,monospace';
+      ctx.textAlign='center';
+      ctx.fillText(sp.label,s.x+sp.w/2,s.y-4);
+      if(isNever){
+        ctx.fillStyle='#ff4444';
+        ctx.fillText('⚠ COPS CALLED',s.x+sp.w/2,s.y-14);
+      }
+    }
+  }
+}
+
+function drawNPC(npc){
+  if(npc.isCop && STATE.copCooldown<=0) return;
+  if(npc.id==='cop' && STATE.copCooldown<=0) return;
+  const s=worldToScreen(npc.x,npc.y);
+  if(s.x<-20||s.x>VIEW_W+20||s.y<-20||s.y>VIEW_H+20) return;
+
+  // Shadow
+  ctx.fillStyle='#00000044';
+  ctx.beginPath();ctx.ellipse(s.x+2,s.y+14,8,4,0,0,Math.PI*2);ctx.fill();
+  // Body
+  ctx.fillStyle=npc.color;
+  ctx.beginPath();ctx.ellipse(s.x,s.y,7,6,0,0,Math.PI*2);ctx.fill();
+  // Head
+  ctx.fillStyle=npc.hatCol;
+  ctx.beginPath();ctx.arc(s.x,s.y-8,5,0,Math.PI*2);ctx.fill();
+  // Eyes
+  ctx.fillStyle='#fff';
+  ctx.fillRect(s.x-3,s.y-10,2,2);ctx.fillRect(s.x+1,s.y-10,2,2);
+  // Name tag
+  const isInCrew=STATE.crew.includes(npc.id);
+  ctx.fillStyle=isInCrew?'#44ff44':'#ddd';
+  ctx.font='7px VT323,monospace';
+  ctx.textAlign='center';
+  ctx.fillText(npc.name+(isInCrew?' ★':''),s.x,s.y-16);
+  // E to interact (when close)
+  const playerS=worldToScreen(PLAYER.x,PLAYER.y);
+  const d=Math.hypot(playerS.x-s.x,playerS.y-s.y);
+  if(d<60){
+    ctx.fillStyle='#f5c518';
+    ctx.font='8px Press Start 2P,monospace';
+    ctx.fillText('[E]',s.x,s.y-24);
+  }
+}
+
+function drawNPCs(){
+  for(const npc of NPCS){
+    if(npc.x===-999) continue;
+    drawNPC(npc);
+  }
+}
+
+function drawPlayer(){
+  const s=worldToScreen(PLAYER.x,PLAYER.y);
+  // Board shadow
+  ctx.fillStyle='#00000066';
+  ctx.beginPath();ctx.ellipse(s.x+2,s.y+12,10,4,PLAYER.dir,0,Math.PI*2);ctx.fill();
+  // Board
+  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(PLAYER.dir);
+  ctx.fillStyle='#c8a84b';
+  ctx.fillRect(-10,-4,20,8);
+  ctx.fillStyle='#8a6020';
+  ctx.fillRect(-10,-4,2,8);ctx.fillRect(8,-4,2,8);
+  // Wheels
+  ctx.fillStyle='#888';
+  ctx.beginPath();ctx.arc(-7,5,3,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(7,5,3,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(-7,-5,3,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(7,-5,3,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+
+  // Skater body
+  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(PLAYER.dir);
+  // Legs
+  ctx.fillStyle='#4466aa';
+  ctx.fillRect(-5,0,4,8);ctx.fillRect(2,0,4,8);
+  // Torso
+  ctx.fillStyle='#cc4422';
+  ctx.fillRect(-5,-10,10,10);
+  // Head
+  ctx.fillStyle='#f5d080';
+  ctx.beginPath();ctx.arc(0,-14,5,0,Math.PI*2);ctx.fill();
+  // Cap
+  ctx.fillStyle='#222';
+  ctx.fillRect(-5,-18,10,5);
+  ctx.restore();
+
+  // Trick display
+  if(PLAYER.trickTimer>0){
+    ctx.fillStyle=`rgba(245,197,24,${PLAYER.trickTimer/30})`;
+    ctx.font='9px Press Start 2P,monospace';
+    ctx.textAlign='center';
+    ctx.fillText(PLAYER.trickName,s.x,s.y-36);
+  }
+}
+
+let activeCop = null;
+function drawCopIfActive(){
+  if(STATE.copCooldown<=0) return;
+  const cop=NPCS.find(n=>n.isCop);
+  if(!cop) return;
+  const s=worldToScreen(cop.x,cop.y);
+  if(s.x<-20||s.x>VIEW_W+20||s.y<-20||s.y>VIEW_H+20) return;
+  // Cop car light effect
+  const flash=Math.floor(Date.now()/200)%2===0;
+  ctx.fillStyle=flash?'#ff000055':'#0000ff55';
+  ctx.beginPath();ctx.arc(s.x,s.y,20,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#2244aa';
+  ctx.beginPath();ctx.ellipse(s.x,s.y,7,6,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#f5c518';
+  ctx.beginPath();ctx.arc(s.x,s.y-8,5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ff4444';
+  ctx.font='8px Press Start 2P,monospace';
+  ctx.textAlign='center';
+  ctx.fillText('COP!',s.x,s.y-20);
+}
+
+function drawMinimap(){
+  const mw=120,mh=80,mx=VIEW_W-mw-6,my=6;
+  ctx.fillStyle='#000000cc';
+  ctx.fillRect(mx,my,mw,mh);
+  ctx.strokeStyle='#333';ctx.lineWidth=1;
+  ctx.strokeRect(mx,my,mw,mh);
+  // Scale
+  const sx=mw/WORLD_W, sy=mh/WORLD_H;
+  // Roads
+  ctx.strokeStyle='#333';ctx.lineWidth=1;
+  for(const r of ROADS){
+    ctx.beginPath();
+    ctx.moveTo(mx+r.x1*sx,my+r.y1*sy);
+    ctx.lineTo(mx+r.x2*sx,my+r.y2*sy);
+    ctx.stroke();
+  }
+  // Player dot
+  ctx.fillStyle='#f5c518';
+  ctx.beginPath();ctx.arc(mx+PLAYER.x*sx,my+PLAYER.y*sy,2.5,0,Math.PI*2);ctx.fill();
+  // Viewport rect
+  ctx.strokeStyle='#f5c51866';ctx.lineWidth=1;
+  ctx.strokeRect(mx+cam.x*sx-VIEW_W/2*sx,my+cam.y*sy-VIEW_H/2*sy,VIEW_W*sx,VIEW_H*sy);
+}
+
+function drawLocationLabel(){
+  const loc=getCurrentLocation();
+  document.getElementById('hud-loc').textContent=loc;
+}
+
+// ═══════════════════════════════════════════
+//  LOCATION DETECTION
+// ═══════════════════════════════════════════
+function getCurrentLocation(){
+  const px=PLAYER.x,py=PLAYER.y;
+  // Check buildings
+  for(const b of BUILDINGS){
+    if(px>b.x-30&&px<b.x+b.w+30&&py>b.y-30&&py<b.y+b.h+30)
+      return b.label;
+  }
+  // Check roads
+  for(const r of ROADS){
+    if(r.x1===r.x2){ if(Math.abs(px-r.x1)<r.w/2+8&&py>Math.min(r.y1,r.y2)-20&&py<Math.max(r.y1,r.y2)+20) return r.name; }
+    else { if(Math.abs(py-r.y1)<r.w/2+8&&px>Math.min(r.x1,r.x2)-20&&px<Math.max(r.x1,r.x2)+20) return r.name; }
+  }
+  return 'The Streets';
+}
+
+// ═══════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════
+const keys={};
+document.addEventListener('keydown',e=>{
+  if(e.code==='Tab'){e.preventDefault();toggleCrewPanel();return;}
+  if(STATE.dialogOpen) return handleDialogKey(e);
+  keys[e.code]=true;
+  if(e.code==='Space'){e.preventDefault();doTrick();}
+  if(e.code==='KeyE'){e.preventDefault();tryInteract();}
+  if(e.code==='KeyB'){e.preventDefault();openShop('skate_shop');}
+});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+
+function handleDialogKey(e){
+  if(e.code==='Escape'||e.code==='KeyE') closeDialog();
+}
+
+// ═══════════════════════════════════════════
+//  MOVEMENT
+// ═══════════════════════════════════════════
+const ACCEL=0.4, FRICTION=0.85, MAX_SPEED=5;
+function updateMovement(){
+  if(STATE.dialogOpen||STATE.shopOpen) return;
+
+  let ax=0,ay=0;
+  if(keys['ArrowLeft']||keys['KeyA']) ax=-1;
+  if(keys['ArrowRight']||keys['KeyD']) ax=1;
+  if(keys['ArrowUp']||keys['KeyW']) ay=-1;
+  if(keys['ArrowDown']||keys['KeyS']) ay=1;
+
+  // Gear affects speed
+  const speedBonus = gearScore('speed')*0.2;
+  const brokenPenalty = (STATE.gear.bearings.condition<20)?-1.2:(STATE.gear.wheels.condition<20)?-0.8:0;
+  const maxSpd = Math.max(1.5, MAX_SPEED + speedBonus + brokenPenalty);
+
+  if(ax!==0||ay!==0){
+    const len=Math.sqrt(ax*ax+ay*ay);
+    ax/=len; ay/=len;
+    PLAYER.vx+=ax*ACCEL;
+    PLAYER.vy+=ay*ACCEL;
+    PLAYER.dir=Math.atan2(ay,ax);
+    wearGear('skate');
+  }
+  PLAYER.vx*=FRICTION; PLAYER.vy*=FRICTION;
+  PLAYER.vx=Math.max(-maxSpd,Math.min(maxSpd,PLAYER.vx));
+  PLAYER.vy=Math.max(-maxSpd,Math.min(maxSpd,PLAYER.vy));
+
+  const nx=PLAYER.x+PLAYER.vx, ny=PLAYER.y+PLAYER.vy;
+  // World bounds
+  PLAYER.x=Math.max(20,Math.min(WORLD_W-20,nx));
+  PLAYER.y=Math.max(20,Math.min(WORLD_H-20,ny));
+
+  // Camera follows player
+  cam.x=PLAYER.x; cam.y=PLAYER.y;
+
+  // Trick timer
+  if(PLAYER.trickTimer>0) PLAYER.trickTimer--;
+  if(STATE.trickCooldown>0) STATE.trickCooldown--;
+  if(STATE.copCooldown>0) STATE.copCooldown--;
+
+  checkCopZones();
+  checkNPCProximity();
+}
+
+// ═══════════════════════════════════════════
+//  TRICKS
+// ═══════════════════════════════════════════
+const TRICKS=['Kickflip','Heelflip','360 Flip','Varial','Shove-it','Ollie','Nosegrind','Boardslide','Smith Grind','Crooked Grind','5-0','Noseslide'];
+function doTrick(){
+  if(STATE.trickCooldown>0) return;
+  if(STATE.dialogOpen||STATE.shopOpen) return;
+
+  const speed=Math.hypot(PLAYER.vx,PLAYER.vy);
+  if(speed<0.8){ showToast('Need more speed!'); return; }
+
+  const trickBonus=gearScore('trick');
+  const trickPool=TRICKS.slice(0, Math.min(TRICKS.length, 4+Math.floor(STATE.rep/10)+trickBonus));
+  const trick=trickPool[Math.floor(Math.random()*trickPool.length)];
+
+  PLAYER.trickName=trick;
+  PLAYER.trickTimer=40;
+  STATE.trickCooldown=18;
+
+  // Rep and wear
+  const repGain=3+Math.floor(Math.random()*5);
+  STATE.rep+=repGain;
+  document.getElementById('hud-rep').textContent=STATE.rep;
+  wearGear('trick');
+
+  // Flash
+  showTrickFlash(trick+' +'+repGain);
+
+  // Check if at a spot
+  const spot=getNearestSpot(40);
+  if(spot){
+    const isOk=canSkateSpot(spot);
+    if(!isOk && spot.okTime==='never'){
+      triggerCop();
+    } else if(isOk){
+      STATE.rep+=5;
+      document.getElementById('hud-rep').textContent=STATE.rep;
+    }
+  }
+  advanceTime(1);
+}
+
+function canSkateSpot(spot){
+  if(spot.okTime==='anytime') return true;
+  if(spot.okTime==='after4') return isAfter4PM();
+  if(spot.okTime==='sometimes') return Math.random()>0.4;
+  if(spot.okTime==='never') return false;
+  return true;
+}
+
+function getNearestSpot(radius){
+  for(const sp of SKATE_SPOTS){
+    if(PLAYER.x>sp.x-radius&&PLAYER.x<sp.x+sp.w+radius&&
+       PLAYER.y>sp.y-radius&&PLAYER.y<sp.y+sp.h+radius) return sp;
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════
+//  COP SYSTEM
+// ═══════════════════════════════════════════
+function checkCopZones(){
+  for(const cz of COP_ZONES){
+    if(PLAYER.x>cz.x&&PLAYER.x<cz.x+cz.w&&PLAYER.y>cz.y&&PLAYER.y<cz.y+cz.h){
+      const doCall = cz.chance ? Math.random()<cz.chance/300 : true;
+      if(doCall && STATE.copCooldown<=0 && (Math.hypot(PLAYER.vx,PLAYER.vy)>0.5)){
+        if(cz.id==='spry') triggerCop();
+        else if(Math.random()<0.002) triggerCop();
+      }
+    }
+  }
+}
+
+function triggerCop(){
+  if(STATE.copCooldown>0) return;
+  STATE.copCooldown=300;
+  const cop=NPCS.find(n=>n.isCop);
+  if(cop){ cop.x=PLAYER.x+60; cop.y=PLAYER.y+40; }
+  showDialog('cop',cop.lines[0],[
+    {text:"RUN!",action:()=>{
+      closeDialog();
+      PLAYER.vx=4*(Math.random()>.5?1:-1);
+      PLAYER.vy=-3;
+      STATE.copCooldown=400;
+      showToast('You bolted! Cop lost you after the corner.');
+    }}
+  ]);
+}
+
+// ═══════════════════════════════════════════
+//  INTERACT
+// ═══════════════════════════════════════════
+function tryInteract(){
+  if(STATE.dialogOpen){ closeDialog(); return; }
+  if(STATE.shopOpen){ closeShop(); return; }
+
+  // Check NPC proximity
+  for(const npc of NPCS){
+    if(npc.x===-999) continue;
+    if(npc.isCop && STATE.copCooldown<=0) continue;
+    if(Math.hypot(PLAYER.x-npc.x,PLAYER.y-npc.y)<55){
+      interactNPC(npc); return;
+    }
+  }
+
+  // Check building proximity
+  for(const b of BUILDINGS){
+    const inRange=PLAYER.x>b.x-30&&PLAYER.x<b.x+b.w+30&&PLAYER.y>b.y-20&&PLAYER.y<b.y+b.h+30;
+    if(inRange){ interactBuilding(b); return; }
+  }
+}
+
+function interactBuilding(b){
+  if(b.type==='skate_shop'||b.id==='skate_shop'||b.id==='spokes_wheels'){
+    openShop(b.id); return;
+  }
+  if(b.id==='old_church_mall'){
+    openMallDialog(); return;
+  }
+  if(b.type==='payphone'){
+    openPayphoneDialog(); return;
+  }
+  if(b.type==='church'){
+    showDialog('church','Church: 3 steps, flat ground, a gap. Pretty chill anytime.',[
+      {text:'Skate it',action:()=>{closeDialog();doTrick();}},
+      {text:'Move on',action:closeDialog}
+    ]); return;
+  }
+  if(b.id==='np_park'){
+    showDialog('park',"North Ponds Park. Chill vibes. Flat ground, some curbs.",[
+      {text:'Hang out (+time)',action:()=>{closeDialog();advanceTime(20);showToast('Time passes at the park.');}},
+      {text:'Leave',action:closeDialog}
+    ]); return;
+  }
+  if(b.id==='burger_joint'){
+    const isJuly=STATE.monthIsJuly;
+    showDialog('burger',(isJuly?"The carnival is set up in the field out back! Giant, almost empty.":"Big grass field out back. Nobody here. Free water inside."),[
+      {text:'Get free water',action:()=>{closeDialog();showToast('Free water. Not much else.');}},
+      {text:(isJuly?'Check out carnival':'Leave'),action:()=>{
+        if(isJuly){closeDialog();showToast('CARNIVAL! Rides, games, noise. Rep +10');STATE.rep+=10;document.getElementById('hud-rep').textContent=STATE.rep;}
+        else closeDialog();
+      }}
+    ]); return;
+  }
+  if(b.id==='marks_pizza'){
+    showDialog('pizza',"Mark's Pizza. Managed by some 30-year-old named Dale. Mark hasn't been in for months.",[
+      {text:"Buy a slice ($1.50)",action:()=>{
+        if(STATE.cash>=1.5){STATE.cash-=1.5;STATE.cash=Math.round(STATE.cash*100)/100;updateCashHUD();closeDialog();showToast('Slice consumed.');}
+        else{closeDialog();showToast('Not enough cash.');}
+      }},
+      {text:'Leave',action:closeDialog}
+    ]); return;
+  }
+  if(b.id==='daves_apt'){
+    // Find Dave
+    const dave=NPCS.find(n=>n.id==='dave');
+    if(dave) interactNPC(dave);
+    return;
+  }
+}
+
+function openMallDialog(){
+  showDialog('mall','Old Church Mall. Maria\'s is in here, plus some other stuff.',[
+    {text:"Maria's",action:()=>{closeDialog();interactMallShop('marias');}},
+    {text:"Explore mall",action:()=>{closeDialog();exploreMall();}},
+    {text:'Leave',action:closeDialog},
+  ]);
+}
+
+function exploreMall(){
+  const discovered=[];
+  for(const s of MALL_SHOPS){
+    if(s.secret && !STATE.secretsFound.includes(s.id)){
+      if(Math.random()<0.4){
+        STATE.secretsFound.push(s.id);
+        discovered.push(s.label);
+        showToast('Found: '+s.label+'! 🔓');
+        STATE.rep+=8;
+      }
+    } else if(!s.secret){
+      discovered.push(s.label);
+    }
+  }
+  const already=MALL_SHOPS.filter(s=>s.secret&&STATE.secretsFound.includes(s.id)).map(s=>s.label);
+  const all=[...discovered,...already.filter(a=>!discovered.includes(a))];
+  showDialog('mall','You wander the mall:\n'+all.join(', '),[
+    {text:"Video Palace",action:()=>{if(STATE.secretsFound.includes('video_store')){closeDialog();interactMallShop('video_store');}else{closeDialog();showToast('Not found yet...');}}},
+    {text:'Back',action:closeDialog},
+  ]);
+  advanceTime(15);
+}
+
+function interactMallShop(id){
+  const npc=NPCS.find(n=>n.id===id+'_lady'||n.id==='video_guy'||(id==='marias'&&n.id==='marias_lady'));
+  if(npc){interactNPC(npc);return;}
+  showDialog(id,id+' — nothing special today.',[{text:'Ok',action:closeDialog}]);
+}
+
+function openPayphoneDialog(){
+  showDialog('phone','Payphone. 25 cents a call.\n\n"Who do you want to call?"',[
+    {text:"Call a friend (25¢)",action:()=>{
+      if(STATE.cash>=0.25){
+        STATE.cash-=0.25;STATE.cash=Math.round(STATE.cash*100)/100;updateCashHUD();
+        const lines=["Yo it's me. Meet at the skate shop.","You skating today? I'm at Dave's.","Nobody home. Left a message."];
+        closeDialog();showToast(lines[Math.floor(Math.random()*lines.length)]);
+      }else{closeDialog();showToast('Need a quarter!');}
+    }},
+    {text:"Never mind",action:closeDialog},
+  ]);
+}
+
+// ═══════════════════════════════════════════
+//  NPC INTERACTION
+// ═══════════════════════════════════════════
+function interactNPC(npc){
+  if(!STATE.metNPCs[npc.id]) STATE.metNPCs[npc.id]=true;
+  const alreadyCrew=STATE.crew.includes(npc.id);
+  const line=npc.lines[Math.floor(Math.random()*npc.lines.length)];
+  const choices=[];
+
+  if(npc.tradeItem&&!STATE.gearFlags['bought_'+npc.id]){
+    choices.push({
+      text:`"${npc.tradeItem.line}" — Buy ${npc.tradeItem.name} ($${npc.tradeItem.cost})`,
+      action:()=>{
+        if(STATE.cash>=npc.tradeItem.cost){
+          STATE.cash-=npc.tradeItem.cost;
+          STATE.cash=Math.round(STATE.cash*100)/100;
+          updateCashHUD();
+          STATE.gear[npc.tradeItem.part].name=npc.tradeItem.name;
+          STATE.gear[npc.tradeItem.part].condition=npc.tradeItem.condition;
+          // Clear break flags for that part
+          if(npc.tradeItem.part==='deck') delete STATE.gearFlags.deckSnapped;
+          if(npc.tradeItem.part==='trucks') delete STATE.gearFlags.truckBroken;
+          if(npc.tradeItem.part==='wheels'||npc.tradeItem.part==='bearings') delete STATE.gearFlags.wheelsDone;
+          STATE.gearFlags['bought_'+npc.id]=true;
+          updateGearHUD();
+          closeDialog();
+          showToast('Got: '+npc.tradeItem.name+'!');
+        } else {
+          closeDialog();showToast('Not enough cash.');
+        }
+      }
+    });
+  }
+
+  if(npc.sellFood){
+    choices.push({
+      text:`"${npc.foodLine}" — Buy ($${npc.foodCost})`,
+      action:()=>{
+        if(STATE.cash>=npc.foodCost){STATE.cash-=npc.foodCost;STATE.cash=Math.round(STATE.cash*100)/100;updateCashHUD();closeDialog();showToast('Fed. Rep +2');STATE.rep+=2;document.getElementById('hud-rep').textContent=STATE.rep;}
+        else{closeDialog();showToast('Not enough cash.');}
+      }
+    });
+  }
+
+  if(npc.joinable&&!alreadyCrew){
+    choices.push({
+      text:'Invite to crew',
+      action:()=>{
+        STATE.crew.push(npc.id);
+        updateCrewPanel();
+        closeDialog();
+        showToast(npc.name+' joined the crew! 🛹');
+        showDialog(npc.id,npc.joinLine,[{text:'Let\'s go',action:closeDialog}]);
+        STATE.rep+=10;
+        document.getElementById('hud-rep').textContent=STATE.rep;
+        if(npc.unlockSpot){
+          showToast('Unlocked spot: '+npc.unlockSpot+'!');
+        }
+      }
+    });
+  } else if(alreadyCrew){
+    choices.push({text:'(In your crew ★)',action:closeDialog});
+  }
+
+  choices.push({text:'Later',action:closeDialog});
+  showDialog(npc.id,npc.name+': "'+line+'"',choices,npc);
+}
+
+function checkNPCProximity(){
+  // Auto-toast when first approaching an NPC
+  for(const npc of NPCS){
+    if(npc.x===-999) continue;
+    if(npc.isCop && STATE.copCooldown<=0) continue;
+    const d=Math.hypot(PLAYER.x-npc.x,PLAYER.y-npc.y);
+    if(d<50&&!STATE.metNPCs['met_'+npc.id]){
+      STATE.metNPCs['met_'+npc.id]=true;
+      showToast('Press [E] to talk to '+npc.name);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+//  SHOP
+// ═══════════════════════════════════════════
+const SHOP_CATALOG = {
+  decks:[
+    {name:'Blind Reaper Deck',price:42,speed:1,trick:2,grind:0,condition:100,desc:'Street shape, 7.75"'},
+    {name:'World Industries Flameboy',price:38,speed:0,trick:1,grind:1,condition:100,desc:'Classic 90s graphic'},
+    {name:'Powell Peralta',price:48,speed:1,trick:1,grind:1,condition:100,desc:'Solid popsicle'},
+    {name:'Santa Cruz Screaming Hand',price:44,speed:0,trick:2,grind:1,condition:100,desc:'Iconic'},
+  ],
+  trucks:[
+    {name:'Independent 149',price:36,speed:0,trick:0,grind:3,condition:100,desc:'Grinds forever'},
+    {name:'Venture Lows',price:28,speed:1,trick:1,grind:1,condition:100,desc:'Good all-round'},
+    {name:'Grind King',price:22,speed:0,trick:0,grind:2,condition:100,desc:'Budget grind king'},
+  ],
+  wheels:[
+    {name:'Spitfire 52mm',price:24,speed:1,trick:0,grind:0,condition:100,desc:'Classic formula'},
+    {name:'Bones STF 53mm',price:28,speed:2,trick:0,grind:0,condition:100,desc:'Street tech formula'},
+    {name:'Ricta 54mm',price:26,speed:1,trick:0,grind:1,condition:100,desc:'Smooth on rough'},
+  ],
+  bearings:[
+    {name:'Bones Reds',price:14,speed:2,trick:0,grind:0,condition:100,desc:'Industry standard'},
+    {name:'ABEC-5',price:8,speed:1,trick:0,grind:0,condition:100,desc:'Decent budget pick'},
+    {name:'Swiss Ceramics',price:36,speed:3,trick:0,grind:0,condition:100,desc:'Fastest roll'},
+  ],
+};
+
+let shopTab='decks';
+function openShop(bid){
+  if(STATE.dialogOpen) return;
+  STATE.shopOpen=true;
+  document.getElementById('shop-panel').style.display='block';
+  document.getElementById('shop-title').textContent=bid==='spokes_wheels'?'SPOKES & WHEELS':'SKATE SHOP';
+  document.getElementById('gear-status').innerHTML='YOUR GEAR:<br>'+gearStatusStr();
+  renderShopTabs();
+  renderShopItems();
+}
+function closeShop(){
+  STATE.shopOpen=false;
+  document.getElementById('shop-panel').style.display='none';
+}
+function renderShopTabs(){
+  const tabs=document.getElementById('shop-tabs');
+  tabs.innerHTML='';
+  ['decks','trucks','wheels','bearings'].forEach(t=>{
+    const btn=document.createElement('button');
+    btn.className='stab'+(t===shopTab?' active':'');
+    btn.textContent=t.toUpperCase();
+    btn.onclick=()=>{shopTab=t;renderShopTabs();renderShopItems();};
+    tabs.appendChild(btn);
+  });
+}
+function renderShopItems(){
+  const grid=document.getElementById('shop-grid');
+  grid.innerHTML='';
+  const items=SHOP_CATALOG[shopTab]||[];
+  for(const item of items){
+    const div=document.createElement('div');
+    div.className='shop-item';
+    const canAfford=STATE.cash>=item.price;
+    div.innerHTML=`<div class="si-name">${item.name}</div><div class="si-desc">${item.desc}</div><div class="si-stat">SPD+${item.speed} TRK+${item.trick} GRD+${item.grind}</div><div class="si-price" style="color:${canAfford?'#44cc44':'#cc4444'}">$${item.price}</div>`;
+    div.onclick=()=>{
+      if(!canAfford){showToast('Need $'+item.price+'. You have $'+STATE.cash.toFixed(2));return;}
+      STATE.cash-=item.price;STATE.cash=Math.round(STATE.cash*100)/100;
+      updateCashHUD();
+      const part=shopTab.slice(0,-1)==='bearing'?'bearings':shopTab.replace('s','');
+      const partKey=shopTab==='decks'?'deck':shopTab==='trucks'?'trucks':shopTab==='wheels'?'wheels':'bearings';
+      STATE.gear[partKey].name=item.name;
+      STATE.gear[partKey].condition=100;
+      STATE.gear[partKey].speed=item.speed;
+      STATE.gear[partKey].trick=item.trick;
+      STATE.gear[partKey].grind=item.grind;
+      // Clear break flags
+      if(partKey==='deck') delete STATE.gearFlags.deckSnapped;
+      if(partKey==='trucks') delete STATE.gearFlags.truckBroken;
+      if(partKey==='wheels'||partKey==='bearings') delete STATE.gearFlags.wheelsDone;
+      updateGearHUD();
+      document.getElementById('gear-status').innerHTML='YOUR GEAR:<br>'+gearStatusStr();
+      renderShopItems();
+      showToast('Bought: '+item.name+'! 🛹');
+      STATE.rep+=5;
+      document.getElementById('hud-rep').textContent=STATE.rep;
+    };
+    grid.appendChild(div);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  DIALOG
+// ═══════════════════════════════════════════
+function showDialog(id,text,choices,npc){
+  STATE.dialogOpen=true;
+  document.getElementById('dialog').style.display='block';
+  document.getElementById('dialog-name').textContent=npc?npc.name:(id.charAt(0).toUpperCase()+id.slice(1));
+  document.getElementById('dialog-text').innerHTML=text.replace(/\n/g,'<br>');
+  const choicesEl=document.getElementById('dialog-choices');
+  choicesEl.innerHTML='';
+  for(const c of choices){
+    const btn=document.createElement('button');
+    btn.className='dchoice';
+    btn.textContent=c.text;
+    btn.onclick=c.action;
+    choicesEl.appendChild(btn);
+  }
+  // Draw portrait
+  if(npc) drawPortrait(npc);
+}
+function closeDialog(){
+  STATE.dialogOpen=false;
+  document.getElementById('dialog').style.display='none';
+}
+function drawPortrait(npc){
+  const pc=document.getElementById('dialog-portrait');
+  const pctx=pc.getContext('2d');
+  pctx.clearRect(0,0,44,44);
+  pctx.fillStyle='#1a1a1a';pctx.fillRect(0,0,44,44);
+  pctx.fillStyle=npc.color;
+  pctx.beginPath();pctx.ellipse(22,28,10,8,0,0,Math.PI*2);pctx.fill();
+  pctx.fillStyle=npc.hatCol;
+  pctx.beginPath();pctx.arc(22,18,8,0,Math.PI*2);pctx.fill();
+  pctx.fillStyle='#f5d080';
+  pctx.beginPath();pctx.arc(22,18,6,0,Math.PI*2);pctx.fill();
+  pctx.fillStyle='#fff';
+  pctx.fillRect(18,14,3,3);pctx.fillRect(23,14,3,3);
+  pctx.fillStyle='#333';
+  pctx.fillRect(19,15,1,1);pctx.fillRect(24,15,1,1);
+}
+
+// ═══════════════════════════════════════════
+//  CREW PANEL
+// ═══════════════════════════════════════════
+function updateCrewPanel(){
+  const el=document.getElementById('crew-list');
+  el.innerHTML='';
+  if(STATE.crew.length===0){el.innerHTML='<div style="color:#444;font-size:.9rem">No crew yet</div>';return;}
+  for(const id of STATE.crew){
+    const npc=NPCS.find(n=>n.id===id);
+    if(!npc) continue;
+    const d=document.createElement('div');
+    d.className='crew-member';
+    d.textContent='★ '+npc.name;
+    el.appendChild(d);
+  }
+}
+function toggleCrewPanel(){
+  STATE.crewPanelOpen=!STATE.crewPanelOpen;
+  document.getElementById('crew-panel').style.display=STATE.crewPanelOpen?'block':'none';
+}
+
+// ═══════════════════════════════════════════
+//  UI HELPERS
+// ═══════════════════════════════════════════
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.display='block';
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.style.display='none',2400);
+}
+
+let trickFlashTimer=null;
+function showTrickFlash(msg){
+  const t=document.getElementById('trick-flash');
+  t.textContent=msg;t.style.display='block';
+  if(trickFlashTimer) clearTimeout(trickFlashTimer);
+  trickFlashTimer=setTimeout(()=>t.style.display='none',1600);
+}
+
+function updateCashHUD(){
+  document.getElementById('hud-cash').textContent=STATE.cash.toFixed(2);
+}
+
+// ═══════════════════════════════════════════
+//  GAME LOOP
+// ═══════════════════════════════════════════
+let lastFrame=0;
+function gameLoop(ts){
+  const dt=Math.min(ts-lastFrame,50);lastFrame=ts;
+  updateMovement();
+  drawWorld();
+  requestAnimationFrame(gameLoop);
+}
+
+
+// ═══════════════════════════════════════════
+//  MOBILE / TOUCH INPUT
+// ═══════════════════════════════════════════
+(function setupMobile(){
+  const dpadMap = {
+    'dpad-up':'ArrowUp','dpad-down':'ArrowDown',
+    'dpad-left':'ArrowLeft','dpad-right':'ArrowRight',
+  };
+  function pressKey(code){ keys[code]=true; }
+  function releaseKey(code){ keys[code]=false; }
+
+  Object.entries(dpadMap).forEach(([id,code])=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('touchstart',e=>{e.preventDefault();pressKey(code);el.classList.add('pressed');},{passive:false});
+    el.addEventListener('touchend',e=>{e.preventDefault();releaseKey(code);el.classList.remove('pressed');},{passive:false});
+    el.addEventListener('touchcancel',()=>{releaseKey(code);el.classList.remove('pressed');});
+    el.addEventListener('mousedown',()=>pressKey(code));
+    el.addEventListener('mouseup',()=>releaseKey(code));
+    el.addEventListener('mouseleave',()=>releaseKey(code));
+  });
+
+  function bindBtn(id,fn){
+    const el=document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('touchstart',e=>{e.preventDefault();el.classList.add('pressed');fn();},{passive:false});
+    el.addEventListener('touchend',e=>{e.preventDefault();el.classList.remove('pressed');},{passive:false});
+    el.addEventListener('mousedown',()=>fn());
+  }
+
+  bindBtn('btn-trick',()=>doTrick());
+  bindBtn('btn-interact',()=>tryInteract());
+  bindBtn('btn-board',()=>{ if(STATE.shopOpen) closeShop(); else openShop('skate_shop'); });
+  bindBtn('btn-crew',()=>toggleCrewPanel());
+
+  function checkMobile(){
+    const isMobile=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<700;
+    document.getElementById('vcontrols').style.display=isMobile?'block':'none';
+    document.getElementById('controls').style.display=isMobile?'none':'block';
+    if(isMobile){
+      VIEW_H=Math.max(200, window.innerHeight-44-130);
+      canvas.height=VIEW_H;
+    }
+  }
+  window.addEventListener('resize',checkMobile);
+  setTimeout(checkMobile,100);
+
+  document.getElementById('title-screen').addEventListener('touchstart',e=>{
+    e.preventDefault();
+    if(document.getElementById('title-screen').style.display!=='none') startGame();
+  },{passive:false});
+
+  let touchStartX=0,touchStartY=0,touchStartT=0;
+  const gw=document.getElementById('game-wrap');
+  gw.addEventListener('touchstart',e=>{
+    const t=e.touches[0];
+    touchStartX=t.clientX;touchStartY=t.clientY;touchStartT=Date.now();
+  },{passive:true});
+  gw.addEventListener('touchend',e=>{
+    const t=e.changedTouches[0];
+    const dx=t.clientX-touchStartX,dy=t.clientY-touchStartY,dt=Date.now()-touchStartT;
+    const d=Math.hypot(dx,dy);
+    if(d>40&&dt<300&&!STATE.dialogOpen&&!STATE.shopOpen) doTrick();
+    if(d<12&&dt<250&&!STATE.dialogOpen) tryInteract();
+  },{passive:true});
+})();
+
+// ═══════════════════════════════════════════
+//  START
+// ═══════════════════════════════════════════
+function startGame(){
+  document.getElementById('title-screen').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('game-wrap').style.display='block';
+  resizeCanvas();
+  updateCashHUD();
+  updateGearHUD();
+  updateCrewPanel();
+  // Starting position: near skate shop
+  PLAYER.x=2460;PLAYER.y=1420;
+  cam.x=PLAYER.x;cam.y=PLAYER.y;
+  showToast('Welcome to Webster. Skate shop is home base. [E] to interact.');
+  showDialog('start','It\'s a Wednesday in 1996. You got $15 in your pocket, a beat-up board, and the whole day ahead. The Spokes & Wheels shop is closed, but the skate shop on the other side of 250 is open.',[
+    {text:"Let's skate.",action:()=>{closeDialog();requestAnimationFrame(gameLoop);}},
+  ]);
+  document.getElementById('hud').style.display='flex';
+  // July toggle (random for now)
+  STATE.monthIsJuly=Math.random()<0.15;
+}
+
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('title-screen').style.display!=='none'){
+    startGame();
+  }
+},{once:true});
+
+window.addEventListener('resize',()=>{
+  resizeCanvas();
+  if(document.getElementById('game-wrap').style.display!=='none') drawWorld();
+});
+</script>
+</body>
+</html>
